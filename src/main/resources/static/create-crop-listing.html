@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post Crop Listing - AgriCycle</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav id="navbar" class="navbar"></nav>
+    <div class="app-layout">
+        <aside id="sidebar" class="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <h1><i class="fas fa-plus-circle"></i> Post Available Crop</h1>
+            </div>
+            <div class="card">
+                <div class="card-body">
+                    <form id="cropForm">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Crop Category *</label>
+                                <select id="cropCategoryId" class="form-control" required></select>
+                            </div>
+                            <div class="form-group">
+                                <label>Crop Name *</label>
+                                <input type="text" id="cropName" class="form-control" required placeholder="e.g. Rice">
+                            </div>
+                            <div class="form-group">
+                                <label>Crop Variety</label>
+                                <input type="text" id="cropVariety" class="form-control" placeholder="e.g. Ponni Rice">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Available Quantity (Tons) *</label>
+                                <input type="number" step="0.1" min="0.1" id="quantityTons" class="form-control" required oninput="calcTotal()">
+                            </div>
+                            <div class="form-group">
+                                <label>Price per Ton (₹) *</label>
+                                <input type="number" step="1" min="1" id="pricePerTon" class="form-control" required oninput="calcTotal()">
+                            </div>
+                            <div class="form-group">
+                                <label>Estimated Total Value</label>
+                                <input type="text" id="totalValue" class="form-control" readonly value="₹0">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Harvest Date *</label>
+                                <input type="date" id="harvestDate" class="form-control" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Crop Quality *</label>
+                                <select id="cropQuality" class="form-control" required>
+                                    <option value="Grade A">Grade A</option>
+                                    <option value="Grade B">Grade B</option>
+                                    <option value="Grade C">Grade C</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Moisture Percentage (%)</label>
+                                <input type="number" step="0.1" min="0" max="100" id="moisturePercentage" class="form-control" value="12">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Farm Location *</label>
+                            <input type="text" id="location" class="form-control" required placeholder="e.g. Villupuram, Tamil Nadu">
+                        </div>
+                        <div class="form-group">
+                            <label>Select Location on Map</label>
+                            <div id="locMap" class="map-container-sm"></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label>Latitude *</label><input type="number" step="any" id="latitude" class="form-control" value="11.9401" required></div>
+                            <div class="form-group"><label>Longitude *</label><input type="number" step="any" id="longitude" class="form-control" value="79.4861" required></div>
+                        </div>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> Publish Crop Listing</button>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/app.js"></script>
+    <script src="/js/map.js"></script>
+    <script src="/js/notifications.js"></script>
+    <script src="/js/chatbot.js"></script>
+    <script>
+        if (initPage('FARMER')) {
+            loadCategories();
+            const map = initMap('locMap', 11.9401, 79.4861, 8);
+            const marker = L.marker([11.9401, 79.4861]).addTo(map);
+            map.on('click', (e) => {
+                marker.setLatLng([e.latlng.lat, e.latlng.lng]);
+                document.getElementById('latitude').value = e.latlng.lat.toFixed(6);
+                document.getElementById('longitude').value = e.latlng.lng.toFixed(6);
+            });
+            document.getElementById('harvestDate').valueAsDate = new Date();
+        }
+
+        async function loadCategories() {
+            const res = await fetch('/api/categories/crops');
+            const json = await res.json();
+            document.getElementById('cropCategoryId').innerHTML = (json.data || []).map(c =>
+                `<option value="${c.id}">${escapeHtml(c.name)}</option>`
+            ).join('');
+        }
+
+        function calcTotal() {
+            const q = parseFloat(document.getElementById('quantityTons').value) || 0;
+            const p = parseFloat(document.getElementById('pricePerTon').value) || 0;
+            document.getElementById('totalValue').value = formatCurrency(q * p);
+        }
+
+        document.getElementById('cropForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await authFetch('/api/crops', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        cropCategoryId: parseInt(document.getElementById('cropCategoryId').value),
+                        cropName: document.getElementById('cropName').value.trim(),
+                        cropVariety: document.getElementById('cropVariety').value.trim(),
+                        quantityTons: parseFloat(document.getElementById('quantityTons').value),
+                        pricePerTon: parseFloat(document.getElementById('pricePerTon').value),
+                        harvestDate: document.getElementById('harvestDate').value,
+                        cropQuality: document.getElementById('cropQuality').value,
+                        moisturePercentage: parseFloat(document.getElementById('moisturePercentage').value) || 0,
+                        location: document.getElementById('location').value.trim(),
+                        latitude: parseFloat(document.getElementById('latitude').value),
+                        longitude: parseFloat(document.getElementById('longitude').value)
+                    })
+                });
+                showToast('Crop listing published!', 'success');
+                setTimeout(() => window.location.href = '/crop-marketplace.html', 1000);
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logistics Management - AgriCycle</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav id="navbar" class="navbar"></nav>
+    <div class="app-layout">
+        <aside id="sidebar" class="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <h1><i class="fas fa-truck"></i> Logistics & Truck Management</h1>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><span>Register New Truck</span></div>
+                <div class="card-body">
+                    <form id="truckForm">
+                        <div class="form-row">
+                            <div class="form-group"><label>Registration Number *</label><input type="text" id="regNo" class="form-control" required placeholder="e.g. TN01XY9999"></div>
+                            <div class="form-group">
+                                <label>Truck Type *</label>
+                                <select id="truckType" class="form-control">
+                                    <option value="Heavy Truck">Heavy Truck</option>
+                                    <option value="Medium Truck">Medium Truck</option>
+                                    <option value="Light Truck">Light Truck</option>
+                                </select>
+                            </div>
+                            <div class="form-group"><label>Capacity (Tons) *</label><input type="number" step="0.5" min="1" id="capacity" class="form-control" required></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label>Driver Name *</label><input type="text" id="driverName" class="form-control" required></div>
+                            <div class="form-group"><label>Driver Phone *</label><input type="text" id="driverPhone" class="form-control" required minlength="10"></div>
+                        </div>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Add Truck</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><span>Delivery Assignments</span></div>
+                <div class="card-body table-responsive">
+                    <table>
+                        <thead><tr><th>ID</th><th>Order #</th><th>Truck</th><th>Qty (t)</th><th>Pickup</th><th>Destination</th><th>Status</th><th>Driver</th><th>Update Status</th></tr></thead>
+                        <tbody id="assignmentsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/app.js"></script>
+    <script src="/js/notifications.js"></script>
+    <script src="/js/websocket.js"></script>
+    <script>
+        if (initPage('LOGISTICS')) {
+            loadAssignments();
+            subscribeToOrders(() => loadAssignments());
+            window.setInterval(loadAssignments, 30000);
+        }
+
+        document.getElementById('truckForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await authFetch('/api/trucks', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        registrationNumber: document.getElementById('regNo').value.trim(),
+                        truckType: document.getElementById('truckType').value,
+                        capacityTons: parseFloat(document.getElementById('capacity').value),
+                        driverName: document.getElementById('driverName').value.trim(),
+                        driverPhone: document.getElementById('driverPhone').value.trim()
+                    })
+                });
+                showToast('Truck registered!', 'success');
+                e.target.reset();
+            } catch (err) { showToast(err.message, 'error'); }
+        });
+
+        async function loadAssignments() {
+            try {
+                const list = (await authFetch('/api/logistics/assignments')).data || [];
+                document.getElementById('assignmentsBody').innerHTML = list.map(a => `
+                    <tr>
+                        <td>#${a.id}</td>
+                        <td><button type="button" class="btn btn-sm btn-outline" onclick="viewOrderDetails(${a.orderId})">#${a.orderId}</button></td>
+                        <td>${escapeHtml(a.truckRegistrationNumber)}</td>
+                        <td>${a.quantityTons}</td>
+                        <td>${escapeHtml(a.pickupLocation || '-')}</td>
+                        <td>${escapeHtml(a.destinationLocation || '-')}</td>
+                        <td><span class="badge badge-${a.status.toLowerCase()}">${a.status}</span></td>
+                        <td>${escapeHtml(a.driverName)}<br>${whatsAppButton(a.driverPhone, `Hello ${a.driverName}, I'm contacting you about delivery for AgriCycle Order #${a.orderId}.`, 'WhatsApp')}</td>
+                        <td>
+                            <select class="form-control" style="padding:4px 8px;" onchange="updateStatus(${a.id}, this.value)">
+                                <option value="">Change...</option>
+                                <option value="PICKUP_SCHEDULED">PICKUP_SCHEDULED</option>
+                                <option value="IN_TRANSIT">IN_TRANSIT</option>
+                                <option value="DELIVERED">DELIVERED</option>
+                            </select>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="9">No delivery assignments yet.</td></tr>';
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function updateStatus(id, status) {
+            if (!status) return;
+            try {
+                await authFetch(`/api/logistics/${id}/status?status=${status}`, { method: 'PUT' });
+                showToast('Delivery status updated to ' + status, 'success');
+                loadAssignments();
+            } catch (err) { showToast(err.message, 'error'); }
+        }
+    </script>
+</body>
+</html>

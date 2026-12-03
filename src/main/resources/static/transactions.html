@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transaction History - AgriCycle</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav id="navbar" class="navbar"></nav>
+    <div class="app-layout">
+        <aside id="sidebar" class="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <h1><i class="fas fa-receipt"></i> Transaction History</h1>
+            </div>
+            <div class="card">
+                <div class="card-body table-responsive">
+                    <table>
+                        <thead><tr><th>Ref #</th><th>Order #</th><th>Type</th><th>Payer</th><th>Payee</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
+                        <tbody id="txnBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/auth.js"></script>
+    <script src="/js/app.js"></script>
+    <script src="/js/notifications.js"></script>
+    <script src="/js/chatbot.js"></script>
+    <script>
+        if (initPage()) loadTransactions();
+
+        async function loadTransactions() {
+            try {
+                const txns = (await authFetch('/api/transactions')).data || [];
+                document.getElementById('txnBody').innerHTML = txns.map(t => `
+                    <tr>
+                        <td><strong>${escapeHtml(t.transactionRef)}</strong></td>
+                        <td>#${t.orderId}</td>
+                        <td>${escapeHtml(t.transactionType)}</td>
+                        <td>${escapeHtml(t.payerName)}</td>
+                        <td>${escapeHtml(t.payeeName)}</td>
+                        <td><strong>${formatCurrency(t.amount)}</strong></td>
+                        <td><span class="badge badge-completed">${t.status}</span></td>
+                        <td>${formatDate(t.createdAt)}</td>
+                    </tr>
+                `).join('') || '<tr><td colspan="8">No completed transactions yet.</td></tr>';
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+    </script>
+</body>
+</html>

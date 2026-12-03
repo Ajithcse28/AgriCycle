@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriCycle AI Assistant - AgriCycle</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav id="navbar" class="navbar"></nav>
+    <div class="app-layout">
+        <aside id="sidebar" class="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <h1><i class="fas fa-robot"></i> AgriCycle AI Assistant</h1>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+                <button class="btn btn-sm btn-outline" onclick="askPreset('Find available rice listings')">Available Rice</button>
+                <button class="btn btn-sm btn-outline" onclick="askPreset('Find available rice husk and sugarcane bagasse')">Available Agri Waste</button>
+                <button class="btn btn-sm btn-outline" onclick="askPreset('Which industries are registered near Villupuram?')">Nearby Industries</button>
+                <button class="btn btn-sm btn-outline" onclick="askPreset('How can I use rice husk for organic fertilizer?')">Fertilizer Advice</button>
+            </div>
+
+            <div class="card" style="height:540px;display:flex;flex-direction:column;">
+                <div id="fullChatBox" class="chatbot-messages" style="flex:1;">
+                    <div class="chat-msg assistant">Hello! I am AgriCycle AI powered by Google Gemini and connected to the live AgriCycle MySQL database. How can I assist you today?</div>
+                </div>
+                <div class="chatbot-input-area">
+                    <input type="text" id="fullChatInput" placeholder="Ask about crops, waste, prices, nearby buyers, or orders..." onkeydown="if(event.key==='Enter') sendFullChat()">
+                    <button class="btn btn-primary" onclick="sendFullChat()"><i class="fas fa-paper-plane"></i> Send</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/auth.js"></script>
+    <script src="/js/app.js"></script>
+    <script src="/js/notifications.js"></script>
+    <script>
+        initPage();
+        let convId = null;
+
+        function askPreset(text) {
+            document.getElementById('fullChatInput').value = text;
+            sendFullChat();
+        }
+
+        async function sendFullChat() {
+            const input = document.getElementById('fullChatInput');
+            const box = document.getElementById('fullChatBox');
+            const msg = input.value.trim();
+            if (!msg) return;
+            input.value = '';
+
+            const uDiv = document.createElement('div');
+            uDiv.className = 'chat-msg user';
+            uDiv.textContent = msg;
+            box.appendChild(uDiv);
+
+            const loader = document.createElement('div');
+            loader.className = 'chat-msg assistant';
+            loader.textContent = 'Querying AgriCycle database & Gemini AI...';
+            box.appendChild(loader);
+            box.scrollTop = box.scrollHeight;
+
+            try {
+                const res = await authFetch('/api/ai/chat', {
+                    method: 'POST',
+                    body: JSON.stringify({ message: msg, conversationId: convId })
+                });
+                loader.remove();
+                convId = res.data.conversationId;
+                const aDiv = document.createElement('div');
+                aDiv.className = 'chat-msg assistant';
+                aDiv.textContent = res.data.reply;
+                box.appendChild(aDiv);
+                box.scrollTop = box.scrollHeight;
+            } catch (err) {
+                loader.textContent = 'Error: ' + err.message;
+            }
+        }
+    </script>
+</body>
+</html>

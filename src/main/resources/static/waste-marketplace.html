@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agricultural Waste Marketplace - AgriCycle</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav id="navbar" class="navbar"></nav>
+    <div class="app-layout">
+        <aside id="sidebar" class="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <h1><i class="fas fa-recycle"></i> Agricultural Waste Marketplace</h1>
+                <a href="/create-waste-listing.html" id="postWasteBtn" class="btn btn-secondary" style="display:none;"><i class="fas fa-plus"></i> Post Waste</a>
+            </div>
+
+            <div class="filter-bar">
+                <div class="form-group">
+                    <label>Search Waste</label>
+                    <input type="text" id="searchName" class="form-control" placeholder="e.g. Bagasse, Rice Husk...">
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="filterCategory" class="form-control">
+                        <option value="">All Categories</option>
+                        <option value="Sugarcane Bagasse">Sugarcane Bagasse</option>
+                        <option value="Rice Husk">Rice Husk</option>
+                        <option value="Wheat Straw">Wheat Straw</option>
+                        <option value="Coconut Husk">Coconut Husk</option>
+                        <option value="Groundnut Shells">Groundnut Shells</option>
+                        <option value="Wheat Husk">Wheat Husk</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Max Price (₹/ton)</label>
+                    <input type="number" id="maxPrice" class="form-control" placeholder="e.g. 2000">
+                </div>
+                <div class="form-group">
+                    <label>Nearby Radius</label>
+                    <select id="radiusFilter" class="form-control">
+                        <option value="">All Locations</option>
+                        <option value="5">Within 5 km</option>
+                        <option value="10">Within 10 km</option>
+                        <option value="25">Within 25 km</option>
+                        <option value="50">Within 50 km</option>
+                        <option value="100">Within 100 km</option>
+                    </select>
+                </div>
+                <button class="btn btn-secondary" onclick="loadWaste()"><i class="fas fa-search"></i> Filter</button>
+            </div>
+
+            <div id="wasteGrid" class="marketplace-grid"></div>
+        </main>
+    </div>
+
+    <div id="purchaseModal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3><i class="fas fa-shopping-cart"></i> Submit Waste Purchase Request</h3>
+                <button onclick="closePurchaseModal()" style="background:none;border:none;color:white;font-size:1.2rem;cursor:pointer;">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="modalWasteInfo" style="margin-bottom:14px;font-weight:600;"></p>
+                <div class="form-group">
+                    <label>Quantity (Tons) *</label>
+                    <input type="number" step="0.1" min="0.1" id="reqQty" class="form-control" oninput="updateEstTotal()">
+                </div>
+                <div class="form-group">
+                    <label>Offered Price per Ton (₹) *</label>
+                    <input type="number" id="reqPrice" class="form-control" oninput="updateEstTotal()">
+                </div>
+                <div class="form-group">
+                    <label>Message to Industry</label>
+                    <textarea id="reqMsg" class="form-control" rows="2" placeholder="Optional composting/fertilizer purpose"></textarea>
+                </div>
+                <p>Estimated Total: <strong id="estTotal" style="color:var(--primary-green);">₹0</strong></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closePurchaseModal()">Cancel</button>
+                <button class="btn btn-secondary" onclick="submitPurchaseRequest()">Send Request</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/app.js"></script>
+    <script src="/js/map.js"></script>
+    <script src="/js/notifications.js"></script>
+    <script src="/js/websocket.js"></script>
+    <script src="/js/chatbot.js"></script>
+    <script>
+        let selectedWaste = null;
+        if (isLoggedIn()) {
+            initPage();
+            if (getUserRole() === 'INDUSTRY') document.getElementById('postWasteBtn').style.display = 'inline-flex';
+            subscribeToWaste(() => loadWaste());
+        } else {
+            initNavbar();
+        }
+        loadWaste();
+
+        async function loadWaste() {
+            try {
+                const name = document.getElementById('searchName').value.trim();
+                const cat = document.getElementById('filterCategory').value;
+                const maxP = document.getElementById('maxPrice').value;
+                const rad = document.getElementById('radiusFilter').value;
+
+                let url = '/api/waste';
+                if (rad) {
+                    const loc = await getUserLocation();
+                    url = `/api/waste/nearby?lat=${loc.lat}&lng=${loc.lng}&radiusKm=${rad}`;
+                } else if (name || cat || maxP) {
+                    const params = new URLSearchParams();
+                    if (name) params.append('wasteName', name);
+                    if (cat) params.append('category', cat);
+                    if (maxP) params.append('maxPrice', maxP);
+                    url = '/api/waste/search?' + params.toString();
+                }
+
+                const res = await fetch(url);
+                const json = await res.json();
+                const list = json.data || [];
+                const grid = document.getElementById('wasteGrid');
+                if (list.length === 0) {
+                    grid.innerHTML = '<div class="card"><div class="card-body">No waste listings match your criteria.</div></div>';
+                    return;
+                }
+                const user = getUser();
+                grid.innerHTML = list.map(w => `
+                    <div class="listing-card">
+                        <div class="listing-banner waste">
+                            <div>
+                                <h3>${escapeHtml(w.wasteName)}</h3>
+                                <small>${escapeHtml(w.wasteType || w.wasteCategoryName)}</small>
+                            </div>
+                            <span class="badge badge-available">${w.wasteCondition || 'Dry'}</span>
+                        </div>
+                        <div class="listing-body">
+                            <div class="listing-price">${formatCurrency(w.pricePerTon)} / ton</div>
+                            <p class="listing-meta"><i class="fas fa-weight-hanging"></i> Available: <strong>${w.quantityTons} tons</strong></p>
+                            <p class="listing-meta"><i class="fas fa-industry"></i> Seller: ${escapeHtml(w.industryName)}</p>
+                            <p class="listing-meta"><i class="fas fa-map-marker-alt"></i> ${escapeHtml(w.location)} ${w.distance != null ? '(' + formatDistance(w.distance) + ')' : ''}</p>
+                        </div>
+                        <div class="listing-footer">
+                            ${user && user.userId !== w.industryId ? `<button class="btn btn-secondary btn-sm" style="flex:1;" onclick='openPurchaseModal(${JSON.stringify(w)})'><i class="fas fa-cart-plus"></i> Request Purchase</button>` : `<span class="badge badge-available">Your Listing</span>`}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                showToast('Failed to load waste: ' + err.message, 'error');
+            }
+        }
+
+        function openPurchaseModal(waste) {
+            if (!isLoggedIn()) { window.location.href = '/login.html'; return; }
+            selectedWaste = waste;
+            document.getElementById('modalWasteInfo').textContent = `${waste.wasteName} — Max ${waste.quantityTons} tons @ ${formatCurrency(waste.pricePerTon)}/ton`;
+            document.getElementById('reqQty').value = Math.min(10, waste.quantityTons);
+            document.getElementById('reqQty').max = waste.quantityTons;
+            document.getElementById('reqPrice').value = waste.pricePerTon;
+            updateEstTotal();
+            document.getElementById('purchaseModal').classList.add('show');
+        }
+
+        function closePurchaseModal() {
+            document.getElementById('purchaseModal').classList.remove('show');
+        }
+
+        function updateEstTotal() {
+            const q = parseFloat(document.getElementById('reqQty').value) || 0;
+            const p = parseFloat(document.getElementById('reqPrice').value) || 0;
+            document.getElementById('estTotal').textContent = formatCurrency(q * p);
+        }
+
+        async function submitPurchaseRequest() {
+            try {
+                await authFetch('/api/purchase-requests', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        listingType: 'WASTE',
+                        wasteListingId: selectedWaste.id,
+                        requestedQuantityTons: parseFloat(document.getElementById('reqQty').value),
+                        offeredPricePerTon: parseFloat(document.getElementById('reqPrice').value),
+                        message: document.getElementById('reqMsg').value.trim()
+                    })
+                });
+                closePurchaseModal();
+                showToast('Purchase request sent to industry!', 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+    </script>
+</body>
+</html>

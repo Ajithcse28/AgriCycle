@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriCycle - Smart Agriculture Crops & Waste Trading Platform</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav id="navbar" class="navbar"></nav>
+
+    <section class="hero">
+        <h1><i class="fas fa-seedling"></i> AgriCycle</h1>
+        <p>Smart Agriculture Crops and Waste Trading Platform connecting Farmers, Agricultural Industries, and Logistics Providers through GIS-powered matching and AI assistance.</p>
+        <div class="hero-actions">
+            <a href="/register-farmer.html" class="btn btn-secondary"><i class="fas fa-tractor"></i> Register as Farmer</a>
+            <a href="/register-industry.html" class="btn btn-outline" style="color:white;border-color:white;"><i class="fas fa-industry"></i> Register as Industry</a>
+            <a href="/register-logistics.html" class="btn btn-outline" style="color:white;border-color:white;"><i class="fas fa-truck"></i> Register as Logistics</a>
+            <a href="/crop-marketplace.html" class="btn btn-primary" style="background:#1b4332;"><i class="fas fa-store"></i> Explore Marketplace</a>
+        </div>
+    </section>
+
+    <section class="section">
+        <h2 class="section-title">Platform Modules</h2>
+        <div class="stats-grid">
+            <div class="card">
+                <div class="card-body">
+                    <h3><i class="fas fa-wheat-awn" style="color:var(--primary-green);"></i> Crops Marketplace</h3>
+                    <p style="margin-top:8px;color:var(--muted-text);">Farmers list Rice, Sugarcane, Wheat, Coconut, Groundnut, and Maize with real-time pricing and GIS location.</p>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-body">
+                    <h3><i class="fas fa-recycle" style="color:var(--earthy-brown);"></i> Agri Waste Marketplace</h3>
+                    <p style="margin-top:8px;color:var(--muted-text);">Industries sell Sugarcane Bagasse, Rice Husk, Wheat Straw, Coconut Husk, and Groundnut Shells to farmers for composting.</p>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-body">
+                    <h3><i class="fas fa-map-location-dot" style="color:var(--info);"></i> GIS Nearby Trading</h3>
+                    <p style="margin-top:8px;color:var(--muted-text);">Interactive Leaflet & OpenStreetMap view with Haversine distance filtering (5km to 100km) to minimize transport cost.</p>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-body">
+                    <h3><i class="fas fa-robot" style="color:var(--secondary-green);"></i> AgriCycle AI Assistant</h3>
+                    <p style="margin-top:8px;color:var(--muted-text);">Gemini-powered AI assistant connected to live database listings for smart matching, price comparison, and fertilizer advice.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" style="padding-top:0;">
+        <h2 class="section-title">How It Works</h2>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-info"><h3>1. Register</h3><p>Create Farmer, Industry, or Logistics account with GPS coordinates</p></div>
+                <i class="fas fa-user-plus stat-icon"></i>
+            </div>
+            <div class="stat-card gold">
+                <div class="stat-info"><h3>2. List & Discover</h3><p>Post crops or agri-waste and find nearby partners on GIS map</p></div>
+                <i class="fas fa-map-pin stat-icon"></i>
+            </div>
+            <div class="stat-card info">
+                <div class="stat-info"><h3>3. Trade</h3><p>Submit purchase requests, accept orders, and track in real time</p></div>
+                <i class="fas fa-handshake stat-icon"></i>
+            </div>
+            <div class="stat-card">
+                <div class="stat-info"><h3>4. Deliver</h3><p>Assign capacity-verified trucks and confirm delivery</p></div>
+                <i class="fas fa-truck-fast stat-icon"></i>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <p>&copy; 2026 AgriCycle - Smart Agriculture Crops & Waste Trading Platform. All rights reserved.</p>
+    </footer>
+
+    <script src="/js/auth.js"></script>
+    <script src="/js/app.js"></script>
+    <script>
+        initNavbar();
+    </script>
+</body>
+</html>

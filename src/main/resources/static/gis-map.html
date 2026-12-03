@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GIS Map & Nearby Trading - AgriCycle</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav id="navbar" class="navbar"></nav>
+    <div class="app-layout">
+        <aside id="sidebar" class="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <h1><i class="fas fa-map-location-dot"></i> GIS Marketplace & Nearby Search</h1>
+                <button class="btn btn-primary" onclick="centerOnUser()"><i class="fas fa-location-crosshairs"></i> Center on My Location</button>
+            </div>
+
+            <div class="filter-bar">
+                <div class="form-group">
+                    <label>Show Layer</label>
+                    <select id="layerType" class="form-control" onchange="loadMapData()">
+                        <option value="ALL">All (Farmers, Industries, Crops, Waste)</option>
+                        <option value="CROP">Crop Listings Only</option>
+                        <option value="WASTE">Waste Listings Only</option>
+                        <option value="FARMER">Farmers Only</option>
+                        <option value="INDUSTRY">Industries Only</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Search Radius</label>
+                    <select id="radiusKm" class="form-control" onchange="loadMapData()">
+                        <option value="500">All Tamil Nadu (500 km)</option>
+                        <option value="5">Within 5 km</option>
+                        <option value="10">Within 10 km</option>
+                        <option value="25">Within 25 km</option>
+                        <option value="50">Within 50 km</option>
+                        <option value="100">Within 100 km</option>
+                    </select>
+                </div>
+                <button class="btn btn-secondary" onclick="loadMapData()"><i class="fas fa-sync"></i> Refresh</button>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <div id="gisMap" class="map-container"></div>
+                    <div style="margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;font-size:0.9rem;">
+                        <span>🌾 Farmer</span>
+                        <span>🏭 Industry</span>
+                        <span>🌿 Crop Listing</span>
+                        <span>♻️ Waste Listing</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><span>Nearby Trading Opportunities</span></div>
+                <div class="card-body table-responsive">
+                    <table>
+                        <thead><tr><th>Type</th><th>Name</th><th>Details</th><th>Qty (t)</th><th>Price/t</th><th>Distance</th></tr></thead>
+                        <tbody id="nearbyBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/app.js"></script>
+    <script src="/js/map.js"></script>
+    <script src="/js/notifications.js"></script>
+    <script src="/js/websocket.js"></script>
+    <script src="/js/chatbot.js"></script>
+    <script>
+        if (isLoggedIn()) {
+            initPage();
+            subscribeToCrops(() => loadMapData());
+            subscribeToWaste(() => loadMapData());
+        } else {
+            initNavbar();
+        }
+
+        const map = initMap('gisMap', 11.1271, 78.6569, 7);
+        const markerGroup = L.layerGroup().addTo(map);
+        let userLoc = { lat: 11.1271, lng: 78.6569 };
+
+        async function centerOnUser() {
+            userLoc = await getUserLocation();
+            map.setView([userLoc.lat, userLoc.lng], 10);
+            loadMapData();
+        }
+
+        async function loadMapData() {
+            markerGroup.clearLayers();
+            const type = document.getElementById('layerType').value;
+            const radius = document.getElementById('radiusKm').value;
+            const url = `/api/map/nearby?lat=${userLoc.lat}&lng=${userLoc.lng}&radiusKm=${radius}&type=${type}`;
+            const markers = await loadMarkersToGroup(url, markerGroup);
+
+            document.getElementById('nearbyBody').innerHTML = markers.map(m => `
+                <tr>
+                    <td><span class="badge badge-available">${m.type}</span></td>
+                    <td><strong>${escapeHtml(m.name)}</strong></td>
+                    <td>${escapeHtml(m.details || '')}</td>
+                    <td>${m.quantityTons ?? '-'}</td>
+                    <td>${m.pricePerTon ? formatCurrency(m.pricePerTon) : '-'}</td>
+                    <td>${formatDistance(m.distance)}</td>
+                </tr>
+            `).join('') || '<tr><td colspan="6">No markers found in this radius.</td></tr>';
+        }
+
+        loadMapData();
+    </script>
+</body>
+</html>

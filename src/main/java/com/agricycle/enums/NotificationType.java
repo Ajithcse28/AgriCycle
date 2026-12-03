@@ -1,0 +1,12 @@
+package com.agricycle.enums;
+
+public enum NotificationType {
+    LISTING_CREATED,
+    PURCHASE_REQUEST,
+    REQUEST_ACCEPTED,
+    REQUEST_REJECTED,
+    ORDER_CONFIRMED,
+    LOGISTICS_ASSIGNED,
+    DELIVERY_COMPLETED,
+    GENERAL
+}

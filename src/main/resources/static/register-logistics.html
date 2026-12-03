@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logistics Registration - AgriCycle</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav id="navbar" class="navbar"></nav>
+
+    <div class="auth-wrapper">
+        <div class="auth-card wide">
+            <h2><i class="fas fa-truck"></i> Logistics Provider Registration</h2>
+            <p style="color:var(--muted-text);margin-bottom:20px;">Register your transport service to deliver crops and agricultural waste</p>
+
+            <form id="logRegForm">
+                <div class="form-row">
+                    <div class="form-group"><label>Full Name *</label><input type="text" id="fullName" class="form-control" required></div>
+                    <div class="form-group"><label>Company Name *</label><input type="text" id="companyName" class="form-control" required></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Email *</label><input type="email" id="email" class="form-control" required></div>
+                    <div class="form-group"><label>Phone Number *</label><input type="text" id="phone" class="form-control" required minlength="10"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Password *</label><input type="password" id="password" class="form-control" required minlength="6"></div>
+                    <div class="form-group"><label>Address *</label><input type="text" id="address" class="form-control" required></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>District *</label><input type="text" id="district" class="form-control" required></div>
+                    <div class="form-group"><label>State *</label><input type="text" id="state" class="form-control" value="Tamil Nadu" required></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>Latitude</label><input type="number" step="any" id="latitude" class="form-control" value="13.0827"></div>
+                    <div class="form-group"><label>Longitude</label><input type="number" step="any" id="longitude" class="form-control" value="80.2707"></div>
+                </div>
+
+                <div id="regError" style="color:var(--danger);margin-bottom:12px;display:none;"></div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">Create Logistics Account</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/auth.js"></script>
+    <script src="/js/app.js"></script>
+    <script>
+        initNavbar();
+        document.getElementById('logRegForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById('regError');
+            errEl.style.display = 'none';
+            try {
+                const res = await fetch('/api/auth/register/logistics', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        fullName: document.getElementById('fullName').value.trim(),
+                        companyName: document.getElementById('companyName').value.trim(),
+                        email: document.getElementById('email').value.trim(),
+                        phone: document.getElementById('phone').value.trim(),
+                        password: document.getElementById('password').value,
+                        address: document.getElementById('address').value.trim(),
+                        district: document.getElementById('district').value.trim(),
+                        state: document.getElementById('state').value.trim(),
+                        latitude: parseFloat(document.getElementById('latitude').value),
+                        longitude: parseFloat(document.getElementById('longitude').value)
+                    })
+                });
+                const json = await res.json();
+                if (!res.ok || !json.success) throw new Error(json.message || 'Registration failed');
+                setToken(json.data.token);
+                setUser(json.data);
+                redirectToDashboard('LOGISTICS');
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>

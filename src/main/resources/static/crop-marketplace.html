@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crop Marketplace - AgriCycle</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav id="navbar" class="navbar"></nav>
+    <div class="app-layout">
+        <aside id="sidebar" class="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <h1><i class="fas fa-wheat-awn"></i> Agricultural Crops Marketplace</h1>
+                <a href="/create-crop-listing.html" id="postCropBtn" class="btn btn-primary" style="display:none;"><i class="fas fa-plus"></i> Post Crop</a>
+            </div>
+
+            <div class="filter-bar">
+                <div class="form-group">
+                    <label>Search Crop</label>
+                    <input type="text" id="searchName" class="form-control" placeholder="e.g. Rice, Wheat...">
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="filterCategory" class="form-control">
+                        <option value="">All Categories</option>
+                        <option value="Rice">Rice</option>
+                        <option value="Sugarcane">Sugarcane</option>
+                        <option value="Wheat">Wheat</option>
+                        <option value="Coconut">Coconut</option>
+                        <option value="Groundnut">Groundnut</option>
+                        <option value="Maize">Maize</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Max Price (₹/ton)</label>
+                    <input type="number" id="maxPrice" class="form-control" placeholder="e.g. 30000">
+                </div>
+                <div class="form-group">
+                    <label>Nearby Radius</label>
+                    <select id="radiusFilter" class="form-control">
+                        <option value="">All Locations</option>
+                        <option value="5">Within 5 km</option>
+                        <option value="10">Within 10 km</option>
+                        <option value="25">Within 25 km</option>
+                        <option value="50">Within 50 km</option>
+                        <option value="100">Within 100 km</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" onclick="loadCrops()"><i class="fas fa-search"></i> Filter</button>
+            </div>
+
+            <div id="cropsGrid" class="marketplace-grid"></div>
+        </main>
+    </div>
+
+    <!-- Purchase Modal -->
+    <div id="purchaseModal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3><i class="fas fa-shopping-cart"></i> Submit Crop Purchase Request</h3>
+                <button onclick="closePurchaseModal()" style="background:none;border:none;color:white;font-size:1.2rem;cursor:pointer;">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="modalCropInfo" style="margin-bottom:14px;font-weight:600;"></p>
+                <div class="form-group">
+                    <label>Quantity (Tons) *</label>
+                    <input type="number" step="0.1" min="0.1" id="reqQty" class="form-control" oninput="updateEstTotal()">
+                </div>
+                <div class="form-group">
+                    <label>Offered Price per Ton (₹) *</label>
+                    <input type="number" id="reqPrice" class="form-control" oninput="updateEstTotal()">
+                </div>
+                <div class="form-group">
+                    <label>Message to Farmer</label>
+                    <textarea id="reqMsg" class="form-control" rows="2" placeholder="Optional delivery/quality notes"></textarea>
+                </div>
+                <p>Estimated Total: <strong id="estTotal" style="color:var(--primary-green);">₹0</strong></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closePurchaseModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="submitPurchaseRequest()">Send Request</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/app.js"></script>
+    <script src="/js/map.js"></script>
+    <script src="/js/notifications.js"></script>
+    <script src="/js/websocket.js"></script>
+    <script src="/js/chatbot.js"></script>
+    <script>
+        let selectedCrop = null;
+        if (isLoggedIn()) {
+            initPage();
+            if (getUserRole() === 'FARMER') document.getElementById('postCropBtn').style.display = 'inline-flex';
+            subscribeToCrops(() => loadCrops());
+        } else {
+            initNavbar();
+        }
+        loadCrops();
+
+        async function loadCrops() {
+            try {
+                const name = document.getElementById('searchName').value.trim();
+                const cat = document.getElementById('filterCategory').value;
+                const maxP = document.getElementById('maxPrice').value;
+                const rad = document.getElementById('radiusFilter').value;
+
+                let url = '/api/crops';
+                if (rad) {
+                    const loc = await getUserLocation();
+                    url = `/api/crops/nearby?lat=${loc.lat}&lng=${loc.lng}&radiusKm=${rad}`;
+                } else if (name || cat || maxP) {
+                    const params = new URLSearchParams();
+                    if (name) params.append('cropName', name);
+                    if (cat) params.append('category', cat);
+                    if (maxP) params.append('maxPrice', maxP);
+                    url = '/api/crops/search?' + params.toString();
+                }
+
+                const res = await fetch(url);
+                const json = await res.json();
+                const list = json.data || [];
+                const grid = document.getElementById('cropsGrid');
+                if (list.length === 0) {
+                    grid.innerHTML = '<div class="card"><div class="card-body">No crop listings match your criteria.</div></div>';
+                    return;
+                }
+                const user = getUser();
+                grid.innerHTML = list.map(c => `
+                    <div class="listing-card">
+                        <div class="listing-banner">
+                            <div>
+                                <h3>${escapeHtml(c.cropName)}</h3>
+                                <small>${escapeHtml(c.cropVariety || c.cropCategoryName)}</small>
+                            </div>
+                            <span class="badge badge-available">${c.cropQuality || 'Grade A'}</span>
+                        </div>
+                        <div class="listing-body">
+                            <div class="listing-price">${formatCurrency(c.pricePerTon)} / ton</div>
+                            <p class="listing-meta"><i class="fas fa-weight-hanging"></i> Available: <strong>${c.quantityTons} tons</strong></p>
+                            <p class="listing-meta"><i class="fas fa-user"></i> Farmer: ${escapeHtml(c.farmerName)}</p>
+                            <p class="listing-meta"><i class="fas fa-map-marker-alt"></i> ${escapeHtml(c.location)} ${c.distance != null ? '(' + formatDistance(c.distance) + ')' : ''}</p>
+                            <p class="listing-meta"><i class="fas fa-calendar"></i> Harvest: ${c.harvestDate || 'N/A'}</p>
+                        </div>
+                        <div class="listing-footer">
+                            ${user && user.userId !== c.farmerId ? `<button class="btn btn-primary btn-sm" style="flex:1;" onclick='openPurchaseModal(${JSON.stringify(c)})'><i class="fas fa-cart-plus"></i> Request Purchase</button>` : `<span class="badge badge-available">Your Listing</span>`}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                showToast('Failed to load crops: ' + err.message, 'error');
+            }
+        }
+
+        function openPurchaseModal(crop) {
+            if (!isLoggedIn()) { window.location.href = '/login.html'; return; }
+            selectedCrop = crop;
+            document.getElementById('modalCropInfo').textContent = `${crop.cropName} — Max ${crop.quantityTons} tons @ ${formatCurrency(crop.pricePerTon)}/ton`;
+            document.getElementById('reqQty').value = Math.min(10, crop.quantityTons);
+            document.getElementById('reqQty').max = crop.quantityTons;
+            document.getElementById('reqPrice').value = crop.pricePerTon;
+            updateEstTotal();
+            document.getElementById('purchaseModal').classList.add('show');
+        }
+
+        function closePurchaseModal() {
+            document.getElementById('purchaseModal').classList.remove('show');
+        }
+
+        function updateEstTotal() {
+            const q = parseFloat(document.getElementById('reqQty').value) || 0;
+            const p = parseFloat(document.getElementById('reqPrice').value) || 0;
+            document.getElementById('estTotal').textContent = formatCurrency(q * p);
+        }
+
+        async function submitPurchaseRequest() {
+            try {
+                await authFetch('/api/purchase-requests', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        listingType: 'CROP',
+                        cropListingId: selectedCrop.id,
+                        requestedQuantityTons: parseFloat(document.getElementById('reqQty').value),
+                        offeredPricePerTon: parseFloat(document.getElementById('reqPrice').value),
+                        message: document.getElementById('reqMsg').value.trim()
+                    })
+                });
+                closePurchaseModal();
+                showToast('Purchase request sent to farmer!', 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+    </script>
+</body>
+</html>

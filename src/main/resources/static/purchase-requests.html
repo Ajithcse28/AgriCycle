@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Purchase Requests - AgriCycle</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav id="navbar" class="navbar"></nav>
+    <div class="app-layout">
+        <aside id="sidebar" class="sidebar"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <h1><i class="fas fa-handshake"></i> Purchase Requests</h1>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><span>Received Purchase Requests (Action Required)</span></div>
+                <div class="card-body table-responsive">
+                    <table>
+                        <thead><tr><th>ID</th><th>Type</th><th>Item</th><th>Buyer</th><th>Qty (t)</th><th>Offered Price</th><th>Total</th><th>Status</th><th>Action</th></tr></thead>
+                        <tbody id="receivedBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><span>My Sent Purchase Requests</span></div>
+                <div class="card-body table-responsive">
+                    <table>
+                        <thead><tr><th>ID</th><th>Type</th><th>Item</th><th>Seller</th><th>Qty (t)</th><th>Offered Price</th><th>Total</th><th>Status</th></tr></thead>
+                        <tbody id="sentBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/app.js"></script>
+    <script src="/js/notifications.js"></script>
+    <script src="/js/websocket.js"></script>
+    <script src="/js/chatbot.js"></script>
+    <script>
+        if (initPage()) loadRequests();
+
+        async function loadRequests() {
+            try {
+                const rec = (await authFetch('/api/purchase-requests/received')).data || [];
+                document.getElementById('receivedBody').innerHTML = rec.map(r => `
+                    <tr>
+                        <td>#${r.id}</td>
+                        <td>${r.listingType}</td>
+                        <td>${escapeHtml(r.itemName || '-')}</td>
+                        <td>${escapeHtml(r.buyerName)}</td>
+                        <td>${r.requestedQuantityTons}</td>
+                        <td>${formatCurrency(r.offeredPricePerTon)}</td>
+                        <td>${formatCurrency(r.totalAmount)}</td>
+                        <td><span class="badge badge-${r.status.toLowerCase()}">${r.status}</span></td>
+                        <td>
+                            ${r.status === 'PENDING' ? `
+                                <button class="btn btn-sm btn-success" onclick="acceptReq(${r.id})">Accept</button>
+                                <button class="btn btn-sm btn-danger" onclick="rejectReq(${r.id})">Reject</button>
+                            ` : '-'}
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="9">No received requests.</td></tr>';
+
+                const sent = (await authFetch('/api/purchase-requests/my')).data || [];
+                document.getElementById('sentBody').innerHTML = sent.map(r => `
+                    <tr>
+                        <td>#${r.id}</td>
+                        <td>${r.listingType}</td>
+                        <td>${escapeHtml(r.itemName || '-')}</td>
+                        <td>${escapeHtml(r.sellerName)}</td>
+                        <td>${r.requestedQuantityTons}</td>
+                        <td>${formatCurrency(r.offeredPricePerTon)}</td>
+                        <td>${formatCurrency(r.totalAmount)}</td>
+                        <td><span class="badge badge-${r.status.toLowerCase()}">${r.status}</span></td>
+                    </tr>
+                `).join('') || '<tr><td colspan="8">No sent requests.</td></tr>';
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function acceptReq(id) {
+            try {
+                await authFetch(`/api/purchase-requests/${id}/accept`, { method: 'PUT' });
+                showToast('Request accepted and order created!', 'success');
+                loadRequests();
+            } catch (err) { showToast(err.message, 'error'); }
+        }
+
+        async function rejectReq(id) {
+            try {
+                await authFetch(`/api/purchase-requests/${id}/reject`, { method: 'PUT' });
+                showToast('Request rejected', 'info');
+                loadRequests();
+            } catch (err) { showToast(err.message, 'error'); }
+        }
+    </script>
+</body>
+</html>
